@@ -3,9 +3,9 @@ import { getDb } from "@/lib/db";
 
 export async function GET(
   _req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: { id: string } }
 ) {
-  const { id } = await params;
+  const { id } = params;
   const db = getDb();
   const property = db.prepare("SELECT * FROM properties WHERE id = ?").get(id);
   if (!property) {
@@ -21,9 +21,9 @@ export async function GET(
 
 export async function PUT(
   req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: { id: string } }
 ) {
-  const { id } = await params;
+  const { id } = params;
   const db = getDb();
   const body = await req.json();
 
@@ -57,9 +57,9 @@ export async function PUT(
 
 export async function DELETE(
   _req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: { id: string } }
 ) {
-  const { id } = await params;
+  const { id } = params;
   const db = getDb();
   db.prepare("DELETE FROM properties WHERE id = ?").run(id);
   return NextResponse.json({ success: true });

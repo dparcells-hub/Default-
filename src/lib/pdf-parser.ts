@@ -1,6 +1,5 @@
 export async function extractTextFromPdf(buffer: Buffer): Promise<string> {
   // Dynamic import to avoid pdf-parse trying to read a test file at module load time
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const pdf = require("pdf-parse/lib/pdf-parse.js");
   const data = await pdf(buffer);
   return data.text;

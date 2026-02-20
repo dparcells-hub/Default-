@@ -170,8 +170,8 @@ export default function CashFlowChart({ propertyId, purchasePrice }: Props) {
                 />
                 <YAxis tick={{ fontSize: 12, fill: "#64748b" }} tickFormatter={(v: number) => `$${(v / 1000).toFixed(0)}k`} />
                 <Tooltip
-                  formatter={(value: number | undefined, name: string | undefined) => [
-                    formatCurrency(value ?? 0),
+                  formatter={(value: unknown, name: unknown) => [
+                    formatCurrency(typeof value === "number" ? value : 0),
                     (name === "total_income" ? "Income" : name === "total_expenses" ? "Expenses" : "Net Cash Flow"),
                   ]}
                   labelFormatter={(label) => {

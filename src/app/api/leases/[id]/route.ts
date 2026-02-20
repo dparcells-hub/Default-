@@ -3,9 +3,9 @@ import { getDb } from "@/lib/db";
 
 export async function PUT(
   req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: { id: string } }
 ) {
-  const { id } = await params;
+  const { id } = params;
   const db = getDb();
   const body = await req.json();
 
@@ -37,9 +37,9 @@ export async function PUT(
 
 export async function DELETE(
   _req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: { id: string } }
 ) {
-  const { id } = await params;
+  const { id } = params;
   const db = getDb();
   db.prepare("DELETE FROM leases WHERE id = ?").run(id);
   return NextResponse.json({ success: true });
