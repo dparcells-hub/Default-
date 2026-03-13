@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useState, FormEvent } from "react";
+import { Fragment, useEffect, useState, useCallback, FormEvent } from "react";
 import Link from "next/link";
 import {
   Users, Plus, Search, Phone, Mail, Building2, Trash2, X, Edit2,
@@ -52,18 +52,18 @@ export default function InvestorsPage() {
   const [investorProperties, setInvestorProperties] = useState<Record<string, PropertyInvestment[]>>({});
   const [expandedInvestor, setExpandedInvestor] = useState<string | null>(null);
 
-  function fetchInvestors() {
+  const fetchInvestors = useCallback(() => {
     const params = new URLSearchParams();
     if (search) params.set("search", search);
     fetch(`/api/investors?${params}`)
       .then((r) => r.json())
       .then(setInvestors)
       .finally(() => setLoading(false));
-  }
+  }, [search]);
 
   useEffect(() => {
     fetchInvestors();
-  }, [search]);
+  }, [fetchInvestors]);
 
   async function loadInvestorProperties(investorId: string) {
     if (investorProperties[investorId]) {

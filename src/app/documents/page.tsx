@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import {
   FileText, Upload, Trash2, Search, Filter, Download,
   File, Brain, Building2, ChevronDown,
@@ -54,7 +54,7 @@ export default function DocumentsPage() {
   const [showUploadArea, setShowUploadArea] = useState(false);
   const [dragActive, setDragActive] = useState(false);
 
-  function fetchDocuments() {
+  const fetchDocuments = useCallback(() => {
     const params = new URLSearchParams();
     if (typeFilter !== "all") params.set("document_type", typeFilter);
     if (propertyFilter) params.set("property_id", propertyFilter);
@@ -64,7 +64,7 @@ export default function DocumentsPage() {
         setDocuments(Array.isArray(data) ? data : []);
       })
       .finally(() => setLoading(false));
-  }
+  }, [typeFilter, propertyFilter]);
 
   useEffect(() => {
     fetch("/api/properties")
@@ -74,7 +74,7 @@ export default function DocumentsPage() {
 
   useEffect(() => {
     fetchDocuments();
-  }, [typeFilter, propertyFilter]);
+  }, [fetchDocuments]);
 
   async function handleUpload(files: FileList | File[]) {
     setUploading(true);

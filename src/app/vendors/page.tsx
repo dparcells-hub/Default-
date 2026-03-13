@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, FormEvent } from "react";
+import { useEffect, useState, useCallback, FormEvent } from "react";
 import {
   Wrench, Plus, Search, Phone, Mail, MapPin, Trash2, X, Edit2,
 } from "lucide-react";
@@ -40,18 +40,18 @@ export default function VendorsPage() {
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
 
-  function fetchVendors() {
+  const fetchVendors = useCallback(() => {
     const params = new URLSearchParams();
     if (search) params.set("search", search);
     fetch(`/api/vendors?${params}`)
       .then((r) => r.json())
       .then(setVendors)
       .finally(() => setLoading(false));
-  }
+  }, [search]);
 
   useEffect(() => {
     fetchVendors();
-  }, [search]);
+  }, [fetchVendors]);
 
   function openAdd() {
     setEditing(null);

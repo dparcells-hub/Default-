@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import {
   BarChart3, TrendingUp, DollarSign, Users, Building2, Download,
   PieChart, FileText, Calendar,
@@ -45,11 +45,7 @@ export default function ReportsPage() {
     fetch("/api/properties").then((r) => r.json()).then(setProperties);
   }, []);
 
-  useEffect(() => {
-    loadReport();
-  }, [reportType, propertyId, startDate, endDate]);
-
-  async function loadReport() {
+  const loadReport = useCallback(async () => {
     setLoading(true);
     const params = new URLSearchParams({
       report_type: reportType,
@@ -66,7 +62,11 @@ export default function ReportsPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [reportType, propertyId, startDate, endDate]);
+
+  useEffect(() => {
+    loadReport();
+  }, [loadReport]);
 
   function exportCSV() {
     if (!reportData) return;
