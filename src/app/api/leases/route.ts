@@ -73,6 +73,11 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json();
+
+  if (!body.property_id || !body.tenant_name || !body.monthly_rent || !body.lease_start || !body.lease_end) {
+    return NextResponse.json({ error: "Missing required fields: property_id, tenant_name, monthly_rent, lease_start, lease_end" }, { status: 400 });
+  }
+
   const id = uuidv4();
 
   db.prepare(`

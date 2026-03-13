@@ -77,6 +77,11 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json();
+
+  if (!body.property_id || !body.provider || !body.policy_number || !body.effective_date || !body.expiration_date) {
+    return NextResponse.json({ error: "Missing required fields: property_id, provider, policy_number, effective_date, expiration_date" }, { status: 400 });
+  }
+
   const id = uuidv4();
 
   db.prepare(`

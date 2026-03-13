@@ -72,6 +72,11 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json();
+
+  if (!body.property_id || !body.description || body.amount == null || !body.date) {
+    return NextResponse.json({ error: "Missing required fields: property_id, description, amount, date" }, { status: 400 });
+  }
+
   const id = uuidv4();
 
   db.prepare(`
