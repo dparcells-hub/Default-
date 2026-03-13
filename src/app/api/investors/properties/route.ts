@@ -2,6 +2,37 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { v4 as uuid } from "uuid";
 
+export async function GET(request: NextRequest) {
+  const db = getDb();
+  const investorId = request.nextUrl.searchParams.get("investor_id");
+  const propertyId = request.nextUrl.searchParams.get("property_id");
+
+  let query = `
+    SELECT pi.*, p.name as property_name, i.name as investor_name
+    FROM property_investors pi
+    LEFT JOIN properties p ON pi.property_id = p.id
+    LEFT JOIN investors i ON pi.investor_id = i.id
+  `;
+  const conditions: string[] = [];
+  const params: string[] = [];
+
+  if (investorId) {
+    conditions.push("pi.investor_id = ?");
+    params.push(investorId);
+  }
+  if (propertyId) {
+    conditions.push("pi.property_id = ?");
+    params.push(propertyId);
+  }
+  if (conditions.length > 0) {
+    query += " WHERE " + conditions.join(" AND ");
+  }
+  query += " ORDER BY pi.created_at DESC";
+
+  const results = db.prepare(query).all(...params);
+  return NextResponse.json(results);
+}
+
 export async function POST(request: NextRequest) {
   const db = getDb();
   const body = await request.json();

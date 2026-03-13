@@ -1,6 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 
+export async function GET(
+  _req: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  const { id } = params;
+  const db = getDb();
+  const lease = db.prepare("SELECT * FROM leases WHERE id = ?").get(id);
+  if (!lease) {
+    return NextResponse.json({ error: "Lease not found" }, { status: 404 });
+  }
+  return NextResponse.json(lease);
+}
+
 export async function PUT(
   req: NextRequest,
   { params }: { params: { id: string } }
