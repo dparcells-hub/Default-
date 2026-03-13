@@ -40,9 +40,9 @@ export async function POST(request: NextRequest) {
     const id = uuidv4();
 
     db.prepare(`
-      INSERT INTO vendors (id, name, contact_name, email, phone, address, city, state, zip, category, notes)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(id, body.name, body.contact_name || null, body.email || null, body.phone || null, body.address || null, body.city || null, body.state || null, body.zip || null, body.category || 'general', body.notes || null);
+      INSERT INTO vendors (id, name, contact_name, email, phone, address, city, state, zip, category, notes, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(id, body.name, body.contact_name || null, body.email || null, body.phone || null, body.address || null, body.city || null, body.state || null, body.zip || null, body.category || 'general', body.notes || null, body.status || 'active');
 
     const vendor = db.prepare("SELECT * FROM vendors WHERE id = ?").get(id);
     return NextResponse.json(vendor, { status: 201 });

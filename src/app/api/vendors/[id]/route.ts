@@ -21,9 +21,9 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
       UPDATE vendors SET
         name = ?, contact_name = ?, email = ?, phone = ?,
         address = ?, city = ?, state = ?, zip = ?,
-        category = ?, notes = ?, updated_at = datetime('now')
+        category = ?, notes = ?, status = ?, updated_at = datetime('now')
       WHERE id = ?
-    `).run(body.name, body.contact_name || null, body.email || null, body.phone || null, body.address || null, body.city || null, body.state || null, body.zip || null, body.category || 'general', body.notes || null, params.id);
+    `).run(body.name, body.contact_name || null, body.email || null, body.phone || null, body.address || null, body.city || null, body.state || null, body.zip || null, body.category || 'general', body.notes || null, body.status || 'active', params.id);
 
     const vendor = db.prepare("SELECT * FROM vendors WHERE id = ?").get(params.id);
     if (!vendor) {
