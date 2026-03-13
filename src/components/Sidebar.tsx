@@ -2,12 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, LayoutDashboard, Plus } from "lucide-react";
+import {
+  Building2, LayoutDashboard, Plus, Wrench, Users,
+  FileText, BarChart3, ScrollText,
+} from "lucide-react";
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/properties", label: "Properties", icon: Building2 },
   { href: "/properties/new", label: "Add Property", icon: Plus },
+  { href: "/vendors", label: "Vendors", icon: Wrench },
+  { href: "/investors", label: "Investors", icon: Users },
+  { href: "/documents", label: "Documents", icon: FileText },
+  { href: "/operating-agreements", label: "Operating Agreements", icon: ScrollText },
+  { href: "/reports", label: "Reports", icon: BarChart3 },
 ];
 
 export default function Sidebar() {
@@ -26,6 +34,7 @@ export default function Sidebar() {
         display: "flex",
         flexDirection: "column",
         zIndex: 40,
+        overflowY: "auto",
       }}
     >
       <div style={{ padding: "1.25rem 1.5rem", borderBottom: "1px solid #1e293b" }}>
@@ -39,7 +48,7 @@ export default function Sidebar() {
       <nav style={{ padding: "1rem 0", flex: 1 }}>
         {navItems.map((item) => {
           const Icon = item.icon;
-          const isActive = pathname === item.href;
+          const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
           return (
             <Link
               key={item.href}
@@ -65,7 +74,7 @@ export default function Sidebar() {
         })}
       </nav>
       <div style={{ padding: "1rem 1.5rem", borderTop: "1px solid #1e293b", fontSize: "0.75rem", color: "#64748b" }}>
-        Property Management v1.0
+        Property Management v2.0
       </div>
     </aside>
   );

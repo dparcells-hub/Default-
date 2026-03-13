@@ -100,5 +100,126 @@ function initializeSchema(db: Database.Database) {
       uploaded_at TEXT NOT NULL DEFAULT (datetime('now')),
       FOREIGN KEY (property_id) REFERENCES properties(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS vendors (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      contact_name TEXT,
+      email TEXT,
+      phone TEXT,
+      address TEXT,
+      city TEXT,
+      state TEXT,
+      zip TEXT,
+      category TEXT,
+      notes TEXT,
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS investors (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT,
+      phone TEXT,
+      company TEXT,
+      address TEXT,
+      city TEXT,
+      state TEXT,
+      zip TEXT,
+      investor_type TEXT NOT NULL DEFAULT 'individual',
+      tax_id TEXT,
+      notes TEXT,
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS property_investors (
+      id TEXT PRIMARY KEY,
+      property_id TEXT NOT NULL,
+      investor_id TEXT NOT NULL,
+      ownership_percentage REAL NOT NULL DEFAULT 0,
+      investment_amount REAL,
+      investment_date TEXT,
+      role TEXT DEFAULT 'member',
+      distribution_preference TEXT DEFAULT 'pro_rata',
+      notes TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(property_id, investor_id),
+      FOREIGN KEY (property_id) REFERENCES properties(id) ON DELETE CASCADE,
+      FOREIGN KEY (investor_id) REFERENCES investors(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS operating_agreements (
+      id TEXT PRIMARY KEY,
+      property_id TEXT NOT NULL,
+      filename TEXT NOT NULL,
+      file_data BLOB,
+      entity_name TEXT,
+      entity_type TEXT,
+      formation_date TEXT,
+      formation_state TEXT,
+      managing_member TEXT,
+      parsed_data TEXT,
+      notes TEXT,
+      uploaded_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (property_id) REFERENCES properties(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS uploaded_documents (
+      id TEXT PRIMARY KEY,
+      property_id TEXT,
+      document_type TEXT NOT NULL,
+      document_category TEXT,
+      filename TEXT NOT NULL,
+      file_data BLOB,
+      file_size INTEGER,
+      mime_type TEXT,
+      parsed_data TEXT,
+      ai_summary TEXT,
+      uploaded_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (property_id) REFERENCES properties(id) ON DELETE SET NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS financial_transactions (
+      id TEXT PRIMARY KEY,
+      property_id TEXT NOT NULL,
+      type TEXT NOT NULL,
+      category TEXT,
+      description TEXT,
+      amount REAL NOT NULL,
+      date TEXT NOT NULL,
+      investor_id TEXT,
+      vendor_id TEXT,
+      reference_number TEXT,
+      notes TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (property_id) REFERENCES properties(id) ON DELETE CASCADE,
+      FOREIGN KEY (investor_id) REFERENCES investors(id) ON DELETE SET NULL,
+      FOREIGN KEY (vendor_id) REFERENCES vendors(id) ON DELETE SET NULL
+    );
   `);
+
+  runSafeMigrations(db);
+}
+
+function runSafeMigrations(db: Database.Database) {
+  const migrations = [
+    "ALTER TABLE documents ADD COLUMN file_data BLOB",
+    "ALTER TABLE documents ADD COLUMN file_size INTEGER",
+    "ALTER TABLE documents ADD COLUMN mime_type TEXT",
+    "ALTER TABLE documents ADD COLUMN category TEXT DEFAULT 'other'",
+    "ALTER TABLE documents ADD COLUMN description TEXT",
+    "ALTER TABLE documents ADD COLUMN ai_extracted_data TEXT",
+    "ALTER TABLE documents ADD COLUMN investor_id TEXT REFERENCES investors(id)",
+    "ALTER TABLE documents ADD COLUMN vendor_id TEXT REFERENCES vendors(id)",
+    "ALTER TABLE documents ADD COLUMN operating_agreement_id TEXT REFERENCES operating_agreements(id)",
+    "ALTER TABLE investor_properties ADD COLUMN investment_date TEXT",
+    "ALTER TABLE investor_properties ADD COLUMN distribution_preference TEXT DEFAULT 'check'",
+  ];
+  for (const sql of migrations) {
+    try { db.exec(sql); } catch { /* column already exists */ }
+  }
 }

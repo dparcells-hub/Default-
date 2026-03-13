@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
   Building2, MapPin, Calendar, DollarSign, Users, Trash2,
-  ArrowLeft, FileText, Shield, TrendingUp, Plus,
+  ArrowLeft, FileText, Shield, TrendingUp, Plus, X,
 } from "lucide-react";
 import type { Property, Lease, Expense, InsuranceCertificate } from "@/lib/types";
 import LeaseModal from "@/components/LeaseModal";
@@ -13,6 +13,24 @@ import InsuranceModal from "@/components/InsuranceModal";
 import CashFlowChart from "@/components/CashFlowChart";
 import FileUpload from "@/components/FileUpload";
 
+interface PropertyInvestor {
+  id: string;
+  property_id: string;
+  investor_id: string;
+  ownership_percentage: number;
+  investment_amount: number | null;
+  investment_date: string | null;
+  role: string;
+  distribution_preference: string;
+  notes: string | null;
+  investor_name?: string;
+}
+
+interface InvestorOption {
+  id: string;
+  name: string;
+}
+
 function formatCurrency(n: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n);
 }
@@ -20,7 +38,7 @@ function formatDate(d: string) {
   return new Date(d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-type Tab = "leases" | "expenses" | "insurance" | "cashflow";
+type Tab = "leases" | "expenses" | "insurance" | "investors" | "cashflow";
 
 export default function PropertyDetailPage() {
   const params = useParams();
@@ -42,6 +60,14 @@ export default function PropertyDetailPage() {
   const [showLeaseUpload, setShowLeaseUpload] = useState(false);
   const [showExpenseUpload, setShowExpenseUpload] = useState(false);
   const [showInsuranceUpload, setShowInsuranceUpload] = useState(false);
+  const [propertyInvestors, setPropertyInvestors] = useState<PropertyInvestor[]>([]);
+  const [allInvestors, setAllInvestors] = useState<InvestorOption[]>([]);
+  const [showInvestorModal, setShowInvestorModal] = useState(false);
+  const [savingInvestor, setSavingInvestor] = useState(false);
+  const [investorForm, setInvestorForm] = useState({
+    investor_id: "", ownership_percentage: "", investment_amount: "",
+    investment_date: "", role: "member", distribution_preference: "pro_rata", notes: "",
+  });
 
   const fetchData = useCallback(async () => {
     const res = await fetch(`/api/properties/${propertyId}`);
@@ -55,6 +81,15 @@ export default function PropertyDetailPage() {
     setExpenses(data.expenses);
     setInsurance(data.insurance);
     setLoading(false);
+
+    // Fetch property investors
+    fetch(`/api/property-investors?property_id=${propertyId}`)
+      .then((r) => r.json())
+      .then((d) => setPropertyInvestors(Array.isArray(d) ? d : []));
+    // Fetch all investors for the dropdown
+    fetch("/api/investors")
+      .then((r) => r.json())
+      .then((d) => setAllInvestors(Array.isArray(d) ? d.map((i: { id: string; name: string }) => ({ id: i.id, name: i.name })) : []));
   }, [propertyId, router]);
 
   useEffect(() => {
@@ -85,6 +120,38 @@ export default function PropertyDetailPage() {
     fetchData();
   }
 
+  async function handleAddInvestor(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingInvestor(true);
+    try {
+      await fetch("/api/property-investors", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          property_id: propertyId,
+          investor_id: investorForm.investor_id,
+          ownership_percentage: parseFloat(investorForm.ownership_percentage) || 0,
+          investment_amount: investorForm.investment_amount ? parseFloat(investorForm.investment_amount) : null,
+          investment_date: investorForm.investment_date || null,
+          role: investorForm.role,
+          distribution_preference: investorForm.distribution_preference,
+          notes: investorForm.notes || null,
+        }),
+      });
+      setShowInvestorModal(false);
+      setInvestorForm({ investor_id: "", ownership_percentage: "", investment_amount: "", investment_date: "", role: "member", distribution_preference: "pro_rata", notes: "" });
+      fetchData();
+    } finally {
+      setSavingInvestor(false);
+    }
+  }
+
+  async function handleRemoveInvestor(id: string) {
+    if (!confirm("Remove this investor from the property?")) return;
+    await fetch(`/api/property-investors/${id}`, { method: "DELETE" });
+    fetchData();
+  }
+
   async function handleTogglePaid(expense: Expense) {
     await fetch(`/api/expenses/${expense.id}`, {
       method: "PUT",
@@ -110,6 +177,7 @@ export default function PropertyDetailPage() {
     { key: "leases", label: "Leases", icon: <FileText size={16} />, count: leases.length },
     { key: "expenses", label: "Expenses", icon: <DollarSign size={16} />, count: expenses.length },
     { key: "insurance", label: "Insurance", icon: <Shield size={16} />, count: insurance.length },
+    { key: "investors", label: "Investors", icon: <Users size={16} />, count: propertyInvestors.length },
     { key: "cashflow", label: "Cash Flow & Metrics", icon: <TrendingUp size={16} /> },
   ];
 
@@ -418,6 +486,58 @@ export default function PropertyDetailPage() {
         </div>
       )}
 
+      {activeTab === "investors" && (
+        <div>
+          <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1rem" }}>
+            <button className="btn btn-primary btn-sm" onClick={() => setShowInvestorModal(true)}>
+              <Plus size={14} /> Add Investor
+            </button>
+          </div>
+          {propertyInvestors.length === 0 ? (
+            <p style={{ color: "#64748b", fontSize: "0.875rem" }}>No investors associated with this property yet.</p>
+          ) : (
+            <>
+              <div style={{ marginBottom: "1rem", padding: "0.75rem 1rem", background: "#f8fafc", borderRadius: "0.5rem", fontSize: "0.8125rem", color: "#64748b" }}>
+                Total Ownership: {propertyInvestors.reduce((sum, pi) => sum + pi.ownership_percentage, 0).toFixed(1)}% |
+                Total Investment: {formatCurrency(propertyInvestors.reduce((sum, pi) => sum + (pi.investment_amount || 0), 0))}
+              </div>
+              <div className="card" style={{ padding: 0, overflow: "hidden" }}>
+                <div className="table-wrapper">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Investor</th>
+                        <th>Ownership %</th>
+                        <th>Investment</th>
+                        <th>Role</th>
+                        <th>Date</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {propertyInvestors.map((pi) => (
+                        <tr key={pi.id}>
+                          <td style={{ fontWeight: 500 }}>{pi.investor_name || "Unknown"}</td>
+                          <td>{pi.ownership_percentage}%</td>
+                          <td>{pi.investment_amount ? formatCurrency(pi.investment_amount) : "-"}</td>
+                          <td><span className="badge badge-neutral" style={{ textTransform: "capitalize" }}>{pi.role.replace(/_/g, " ")}</span></td>
+                          <td>{pi.investment_date ? formatDate(pi.investment_date) : "-"}</td>
+                          <td>
+                            <button className="btn btn-danger btn-sm" onClick={() => handleRemoveInvestor(pi.id)}>
+                              <Trash2 size={12} />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
       {activeTab === "cashflow" && (
         <CashFlowChart propertyId={propertyId} purchasePrice={property.purchase_price} />
       )}
@@ -446,6 +566,64 @@ export default function PropertyDetailPage() {
           onClose={() => { setShowInsuranceModal(false); setEditingInsurance(null); }}
           onSave={() => { setShowInsuranceModal(false); setEditingInsurance(null); fetchData(); }}
         />
+      )}
+      {showInvestorModal && (
+        <div className="modal-overlay" onClick={() => setShowInvestorModal(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
+              <h2 style={{ fontSize: "1.125rem", fontWeight: 600 }}>Add Investor to Property</h2>
+              <button style={{ border: "none", background: "none", cursor: "pointer", color: "#64748b" }} onClick={() => setShowInvestorModal(false)}>
+                <X size={20} />
+              </button>
+            </div>
+            <form onSubmit={handleAddInvestor}>
+              <div style={{ display: "grid", gap: "0.75rem" }}>
+                <div>
+                  <label className="label">Investor *</label>
+                  <select className="input" value={investorForm.investor_id} onChange={(e) => setInvestorForm({ ...investorForm, investor_id: e.target.value })} required>
+                    <option value="">Select an investor...</option>
+                    {allInvestors.map((inv) => (
+                      <option key={inv.id} value={inv.id}>{inv.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+                  <div>
+                    <label className="label">Ownership % *</label>
+                    <input className="input" type="number" step="0.01" min="0" max="100" value={investorForm.ownership_percentage} onChange={(e) => setInvestorForm({ ...investorForm, ownership_percentage: e.target.value })} required />
+                  </div>
+                  <div>
+                    <label className="label">Investment Amount</label>
+                    <input className="input" type="number" value={investorForm.investment_amount} onChange={(e) => setInvestorForm({ ...investorForm, investment_amount: e.target.value })} />
+                  </div>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+                  <div>
+                    <label className="label">Role</label>
+                    <select className="input" value={investorForm.role} onChange={(e) => setInvestorForm({ ...investorForm, role: e.target.value })}>
+                      <option value="managing_member">Managing Member</option>
+                      <option value="member">Member</option>
+                      <option value="limited_partner">Limited Partner</option>
+                      <option value="general_partner">General Partner</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="label">Investment Date</label>
+                    <input className="input" type="date" value={investorForm.investment_date} onChange={(e) => setInvestorForm({ ...investorForm, investment_date: e.target.value })} />
+                  </div>
+                </div>
+                <div>
+                  <label className="label">Notes</label>
+                  <textarea className="input" value={investorForm.notes} onChange={(e) => setInvestorForm({ ...investorForm, notes: e.target.value })} />
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: "0.5rem", marginTop: "1rem" }}>
+                <button type="submit" className="btn btn-primary" disabled={savingInvestor}>{savingInvestor ? "Adding..." : "Add Investor"}</button>
+                <button type="button" className="btn btn-secondary" onClick={() => setShowInvestorModal(false)}>Cancel</button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

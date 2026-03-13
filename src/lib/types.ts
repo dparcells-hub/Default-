@@ -69,6 +69,136 @@ export interface InsuranceCertificate {
   updated_at: string;
 }
 
+export interface Vendor {
+  id: string;
+  name: string;
+  contact_name: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
+  category: string;
+  notes: string | null;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Investor {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  company: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
+  investor_type: string;
+  tax_id: string | null;
+  notes: string | null;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PropertyInvestor {
+  id: string;
+  property_id: string;
+  investor_id: string;
+  ownership_percentage: number;
+  investment_amount: number | null;
+  investment_date: string | null;
+  role: string;
+  distribution_preference: string;
+  notes: string | null;
+  created_at: string;
+  investor_name?: string;
+  property_name?: string;
+}
+
+export interface OperatingAgreement {
+  id: string;
+  property_id: string;
+  filename: string;
+  entity_name: string | null;
+  entity_type: string | null;
+  formation_date: string | null;
+  formation_state: string | null;
+  managing_member: string | null;
+  parsed_data: string | null;
+  notes: string | null;
+  uploaded_at: string;
+  property_name?: string;
+}
+
+export interface UploadedDocument {
+  id: string;
+  property_id: string | null;
+  document_type: string;
+  document_category: string | null;
+  filename: string;
+  file_size: number | null;
+  mime_type: string | null;
+  parsed_data: string | null;
+  ai_summary: string | null;
+  uploaded_at: string;
+  property_name?: string;
+}
+
+export interface FinancialTransaction {
+  id: string;
+  property_id: string;
+  type: string;
+  category: string | null;
+  description: string | null;
+  amount: number;
+  date: string;
+  investor_id: string | null;
+  vendor_id: string | null;
+  reference_number: string | null;
+  notes: string | null;
+  created_at: string;
+  property_name?: string;
+  investor_name?: string;
+  vendor_name?: string;
+}
+
+export interface Document {
+  id: string;
+  property_id: string;
+  document_type: string;
+  filename: string;
+  file_path: string;
+  file_data: Buffer | null;
+  file_size: number | null;
+  mime_type: string | null;
+  category: string;
+  description: string | null;
+  ai_extracted_data: string | null;
+  investor_id: string | null;
+  vendor_id: string | null;
+  operating_agreement_id: string | null;
+  uploaded_at: string;
+}
+
+export interface FinancialReport {
+  property_id: string;
+  property_name: string;
+  total_income: number;
+  total_expenses: number;
+  noi: number;
+  expense_breakdown: Record<string, number>;
+  monthly_data: Array<{
+    month: string;
+    income: number;
+    expenses: number;
+    net: number;
+  }>;
+}
+
 export interface CashFlowEntry {
   month: string;
   total_income: number;
