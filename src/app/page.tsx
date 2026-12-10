@@ -1,261 +1,246 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  Building2,
-  DollarSign,
-  TrendingUp,
-  Users,
-  AlertTriangle,
-  Calendar,
-  FileWarning,
-  Shield,
-  ChevronRight,
-} from "lucide-react";
+import { Plus, Building2, AlertOctagon, AlertTriangle, Info, Sparkles, Trash2 } from "lucide-react";
+import type { PortfolioResult, PropertyMetrics } from "@/lib/checks";
+import FindingsList from "@/components/FindingsList";
+import EquityBars from "@/components/EquityBars";
+import { formatCompactCurrency, formatCurrency, formatDate, formatPct, USAGE_LABELS } from "@/lib/format";
 
-interface LeaseAlert {
-  id: string;
-  tenant_name: string;
-  lease_end: string;
-  monthly_rent: number;
-  property_name: string;
-  property_id: string;
-}
-
-interface BillAlert {
-  id: string;
-  description: string;
-  amount: number;
-  due_date: string | null;
-  date: string;
-  category: string;
-  property_name: string;
-  property_id: string;
-  paid: number;
-}
-
-interface InsuranceAlert {
-  id: string;
-  provider: string;
-  policy_number: string;
-  coverage_type: string;
-  expiration_date: string;
-  property_name: string;
-  property_id: string;
-}
-
-interface MissingInsurance {
-  id: string;
-  name: string;
-  address: string;
-}
-
-interface DashboardData {
-  upcoming_lease_expirations: LeaseAlert[];
-  upcoming_bills: BillAlert[];
-  insurance_alerts: InsuranceAlert[];
-  properties_missing_insurance: MissingInsurance[];
-  total_properties: number;
-  total_units: number;
-  total_monthly_income: number;
-  total_monthly_expenses: number;
-  occupancy_rate: number;
-}
-
-function formatCurrency(n: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n);
-}
-
-function formatDate(d: string) {
-  return new Date(d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-}
-
-function daysUntil(d: string) {
-  const diff = Math.ceil((new Date(d + "T00:00:00").getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-  return diff;
-}
-
-export default function Dashboard() {
-  const [data, setData] = useState<DashboardData | null>(null);
+export default function PortfolioDashboard() {
+  const [data, setData] = useState<PortfolioResult | null>(null);
   const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch("/api/dashboard")
-      .then((r) => r.json())
-      .then(setData)
-      .finally(() => setLoading(false));
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch("/api/checks", { cache: "no-store" });
+      if (!res.ok) throw new Error();
+      setData(await res.json());
+      setError(null);
+    } catch {
+      setError("Could not load the portfolio. Refresh to try again.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
+  useEffect(() => { load(); }, [load]);
+
+  async function sampleData(method: "POST" | "DELETE") {
+    if (method === "DELETE" && !confirm("Remove all sample properties and their records?")) return;
+    setBusy(true);
+    await fetch("/api/sample-data", { method });
+    await load();
+    setBusy(false);
+  }
+
   if (loading) {
+    return <p className="muted" style={{ padding: "4rem 0", textAlign: "center" }}>Loading portfolio...</p>;
+  }
+  if (error || !data) {
+    return <p className="negative" style={{ padding: "4rem 0", textAlign: "center" }}>{error}</p>;
+  }
+
+  const { totals, summary, findings, metrics } = data;
+  const hasSample = metrics.some((m) => m.property_id.startsWith("sample-"));
+
+  if (metrics.length === 0) {
     return (
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "50vh" }}>
-        <p style={{ color: "#64748b" }}>Loading dashboard...</p>
+      <div>
+        <div className="page-header">
+          <div>
+            <h1 className="page-title">Portfolio</h1>
+            <p className="page-subtitle">Every property, its value, debt and the checks that need attention, in one place.</p>
+          </div>
+        </div>
+        <div className="card empty-state">
+          <Building2 size={44} style={{ color: "#c4c4c4", margin: "0 auto 1rem" }} />
+          <h2 className="section-title" style={{ fontSize: "1.125rem" }}>No properties yet</h2>
+          <p className="muted" style={{ margin: "0.5rem auto 1.5rem", maxWidth: 460, fontSize: "0.875rem" }}>
+            Add your first property, or load a sample portfolio to see how value tracking and automatic checks work.
+          </p>
+          <div style={{ display: "flex", gap: "0.75rem", justifyContent: "center", flexWrap: "wrap" }}>
+            <Link href="/properties/new" className="btn btn-primary"><Plus size={16} /> Add property</Link>
+            <button className="btn btn-secondary" onClick={() => sampleData("POST")} disabled={busy}>
+              <Sparkles size={16} /> {busy ? "Loading..." : "Load sample portfolio"}
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
 
-  if (!data) return null;
-
-  const netCashFlow = data.total_monthly_income - data.total_monthly_expenses;
+  const urgent = findings.filter((f) => f.severity !== "info");
 
   return (
     <div>
-      <div style={{ marginBottom: "1.5rem" }}>
-        <h1 style={{ fontSize: "1.5rem", fontWeight: 700 }}>Dashboard</h1>
-        <p style={{ color: "#64748b", fontSize: "0.875rem", marginTop: "0.25rem" }}>
-          Overview of your property portfolio
-        </p>
-      </div>
-
-      {/* Summary Stats */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "1rem", marginBottom: "1.5rem" }}>
-        <StatCard icon={<Building2 size={20} />} label="Properties" value={String(data.total_properties)} color="#2563eb" />
-        <StatCard icon={<Users size={20} />} label="Total Units" value={String(data.total_units)} color="#7c3aed" />
-        <StatCard icon={<DollarSign size={20} />} label="Monthly Income" value={formatCurrency(data.total_monthly_income)} color="#16a34a" />
-        <StatCard icon={<TrendingUp size={20} />} label="Net Cash Flow" value={formatCurrency(netCashFlow)} color={netCashFlow >= 0 ? "#16a34a" : "#dc2626"} />
-        <StatCard icon={<Users size={20} />} label="Occupancy" value={`${data.occupancy_rate.toFixed(0)}%`} color="#0891b2" />
-      </div>
-
-      {/* Alerts Grid */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(400px, 1fr))", gap: "1.5rem" }}>
-        {/* Lease Expirations */}
-        <div className="card">
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1rem" }}>
-            <Calendar size={18} style={{ color: "#f59e0b" }} />
-            <h2 style={{ fontSize: "1rem", fontWeight: 600 }}>Upcoming Lease Expirations</h2>
-          </div>
-          {data.upcoming_lease_expirations.length === 0 ? (
-            <p style={{ color: "#64748b", fontSize: "0.875rem" }}>No lease expirations in the next 90 days</p>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-              {data.upcoming_lease_expirations.map((lease) => {
-                const days = daysUntil(lease.lease_end);
-                return (
-                  <Link key={lease.id} href={`/properties/${lease.property_id}`} style={{ textDecoration: "none", color: "inherit" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0.75rem", borderRadius: "0.5rem", border: "1px solid #e2e8f0" }}>
-                      <div>
-                        <p style={{ fontWeight: 500, fontSize: "0.875rem" }}>{lease.tenant_name}</p>
-                        <p style={{ fontSize: "0.75rem", color: "#64748b" }}>{lease.property_name} - {formatCurrency(lease.monthly_rent)}/mo</p>
-                      </div>
-                      <div style={{ textAlign: "right", display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                        <div>
-                          <span className={`badge ${days <= 14 ? "badge-danger" : days <= 30 ? "badge-warning" : "badge-info"}`}>
-                            {days <= 0 ? "Expired" : `${days}d left`}
-                          </span>
-                          <p style={{ fontSize: "0.7rem", color: "#64748b", marginTop: "0.125rem" }}>{formatDate(lease.lease_end)}</p>
-                        </div>
-                        <ChevronRight size={14} style={{ color: "#94a3b8" }} />
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Portfolio</h1>
+          <p className="page-subtitle">
+            {totals.properties} {totals.properties === 1 ? "property" : "properties"} · checked {formatDate(data.generated_on)}
+          </p>
         </div>
-
-        {/* Unpaid Bills */}
-        <div className="card">
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1rem" }}>
-            <FileWarning size={18} style={{ color: "#ef4444" }} />
-            <h2 style={{ fontSize: "1rem", fontWeight: 600 }}>Unpaid Bills</h2>
-          </div>
-          {data.upcoming_bills.length === 0 ? (
-            <p style={{ color: "#64748b", fontSize: "0.875rem" }}>No unpaid bills</p>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-              {data.upcoming_bills.map((bill) => {
-                const dueDate = bill.due_date || bill.date;
-                const days = daysUntil(dueDate);
-                return (
-                  <Link key={bill.id} href={`/properties/${bill.property_id}`} style={{ textDecoration: "none", color: "inherit" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0.75rem", borderRadius: "0.5rem", border: "1px solid #e2e8f0" }}>
-                      <div>
-                        <p style={{ fontWeight: 500, fontSize: "0.875rem" }}>{bill.description}</p>
-                        <p style={{ fontSize: "0.75rem", color: "#64748b" }}>{bill.property_name} - {bill.category}</p>
-                      </div>
-                      <div style={{ textAlign: "right", display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                        <div>
-                          <p style={{ fontWeight: 600, fontSize: "0.875rem" }}>{formatCurrency(bill.amount)}</p>
-                          <span className={`badge ${days < 0 ? "badge-danger" : days <= 7 ? "badge-warning" : "badge-neutral"}`}>
-                            {days < 0 ? `${Math.abs(days)}d overdue` : days === 0 ? "Due today" : `Due in ${days}d`}
-                          </span>
-                        </div>
-                        <ChevronRight size={14} style={{ color: "#94a3b8" }} />
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
+        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+          {hasSample && (
+            <button className="btn btn-secondary btn-sm" onClick={() => sampleData("DELETE")} disabled={busy}>
+              <Trash2 size={14} /> Remove sample data
+            </button>
           )}
-        </div>
-
-        {/* Insurance Alerts */}
-        <div className="card">
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1rem" }}>
-            <Shield size={18} style={{ color: "#ef4444" }} />
-            <h2 style={{ fontSize: "1rem", fontWeight: 600 }}>Insurance Alerts</h2>
-          </div>
-          {data.insurance_alerts.length === 0 && data.properties_missing_insurance.length === 0 ? (
-            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#16a34a", fontSize: "0.875rem" }}>
-              <Shield size={16} />
-              All insurance certificates are current
-            </div>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-              {data.insurance_alerts.map((cert) => {
-                const days = daysUntil(cert.expiration_date);
-                return (
-                  <Link key={cert.id} href={`/properties/${cert.property_id}`} style={{ textDecoration: "none", color: "inherit" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0.75rem", borderRadius: "0.5rem", border: "1px solid #fee2e2", background: "#fef2f2" }}>
-                      <div>
-                        <p style={{ fontWeight: 500, fontSize: "0.875rem" }}>{cert.provider}</p>
-                        <p style={{ fontSize: "0.75rem", color: "#64748b" }}>{cert.property_name} - {cert.coverage_type.replace(/_/g, " ")}</p>
-                      </div>
-                      <div style={{ textAlign: "right" }}>
-                        <span className={`badge ${days <= 0 ? "badge-danger" : "badge-warning"}`}>
-                          {days <= 0 ? "Expired" : `Expires in ${days}d`}
-                        </span>
-                        <p style={{ fontSize: "0.7rem", color: "#64748b", marginTop: "0.125rem" }}>{formatDate(cert.expiration_date)}</p>
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
-              {data.properties_missing_insurance.map((prop) => (
-                <Link key={prop.id} href={`/properties/${prop.id}`} style={{ textDecoration: "none", color: "inherit" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0.75rem", borderRadius: "0.5rem", border: "1px solid #fee2e2", background: "#fef2f2" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                      <AlertTriangle size={16} style={{ color: "#ef4444" }} />
-                      <div>
-                        <p style={{ fontWeight: 500, fontSize: "0.875rem" }}>{prop.name}</p>
-                        <p style={{ fontSize: "0.75rem", color: "#64748b" }}>No active insurance on file</p>
-                      </div>
-                    </div>
-                    <span className="badge badge-danger">Missing</span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
+          <Link href="/properties/new" className="btn btn-primary btn-sm"><Plus size={14} /> Add property</Link>
         </div>
       </div>
+
+      {/* Checks summary */}
+      <div className="sev-grid">
+        <SeverityTile href="/checks?severity=critical" icon={<AlertOctagon size={18} />} label="Critical" count={summary.critical} color="var(--jll-red)" />
+        <SeverityTile href="/checks?severity=warning" icon={<AlertTriangle size={18} />} label="Warnings" count={summary.warning} color="#c98300" />
+        <SeverityTile href="/checks?severity=info" icon={<Info size={18} />} label="Heads up" count={summary.info} color="#5f6f82" />
+      </div>
+
+      {/* Hero + KPIs */}
+      <div className="card" style={{ marginBottom: "1rem" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "1.5rem 3rem", alignItems: "flex-end" }}>
+          <div>
+            <p className="eyebrow">Total equity</p>
+            <p style={{ fontSize: "3rem", fontWeight: 700, lineHeight: 1.05, marginTop: "0.375rem", color: "var(--jll-black)" }}>
+              {formatCompactCurrency(totals.total_equity)}
+            </p>
+            {Math.round(totals.my_equity) !== Math.round(totals.total_equity) && (
+              <p className="kpi-sub">Your share after partial ownership: {formatCurrency(totals.my_equity)}</p>
+            )}
+          </div>
+          <div className="kpi-grid" style={{ flex: 1, minWidth: "min(100%, 280px)", gridTemplateColumns: "repeat(auto-fit, minmax(135px, 1fr))" }}>
+            <Kpi label="Portfolio value" value={formatCompactCurrency(totals.total_value)} sub={`Cost basis ${formatCompactCurrency(totals.total_cost_basis)}`} />
+            <Kpi label="Total debt" value={formatCompactCurrency(totals.total_debt)} sub={`Loan-to-value ${formatPct(totals.ltv)}`} />
+            <Kpi label="Monthly rent" value={formatCurrency(totals.monthly_income)} sub={totals.occupancy_rate !== null ? `${formatPct(totals.occupancy_rate)} occupied (${totals.occupied_units}/${totals.units} units)` : "No rental units"} />
+            <Kpi
+              label="Rental cash flow"
+              value={formatCurrency(totals.monthly_cash_flow)}
+              tone={totals.monthly_cash_flow < 0 ? "negative" : undefined}
+              sub={`Monthly, after ${formatCompactCurrency(totals.rental_debt_service)} loan payments${totals.personal_carrying_cost > 0 ? ` · homes cost ${formatCompactCurrency(totals.personal_carrying_cost)}/mo` : ""}`}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))", gap: "1rem", marginBottom: "1rem" }}>
+        <div className="card">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "1rem", gap: "1rem" }}>
+            <h2 className="section-title">Needs attention</h2>
+            <Link href="/checks" style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--jll-red)", textDecoration: "none" }}>All checks</Link>
+          </div>
+          <FindingsList
+            findings={urgent}
+            limit={6}
+            emptyText={summary.info > 0 ? `No critical items or warnings. ${summary.info} lower-priority notes on the Checks page.` : "Everything checks out."}
+          />
+        </div>
+        <div className="card">
+          <h2 className="section-title" style={{ marginBottom: "0.25rem" }}>Value by property: equity and debt</h2>
+          <p className="muted" style={{ fontSize: "0.75rem", marginBottom: "1rem" }}>Latest recorded value; debt amortized to today.</p>
+          <EquityBars metrics={metrics} />
+        </div>
+      </div>
+
+      <PortfolioTable metrics={metrics} />
     </div>
   );
 }
 
-function StatCard({ icon, label, value, color }: { icon: React.ReactNode; label: string; value: string; color: string }) {
+function SeverityTile({ href, icon, label, count, color }: { href: string; icon: React.ReactNode; label: string; count: number; color: string }) {
   return (
-    <div className="card" style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
-      <div style={{ width: "40px", height: "40px", borderRadius: "0.5rem", background: `${color}15`, color, display: "flex", alignItems: "center", justifyContent: "center" }}>
-        {icon}
+    <Link href={href} className="card sev-tile">
+      <span className="sev-label">
+        <span style={{ color: count > 0 ? color : "#b5b5b5", display: "flex" }}>{icon}</span>
+        {label}
+      </span>
+      <span className="sev-count" style={{ color: count > 0 ? "var(--jll-black)" : "#b5b5b5" }}>{count}</span>
+    </Link>
+  );
+}
+
+function Kpi({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "negative" }) {
+  return (
+    <div>
+      <p className="eyebrow">{label}</p>
+      <p className={`kpi-value ${tone ?? ""}`}>{value}</p>
+      {sub && <p className="kpi-sub">{sub}</p>}
+    </div>
+  );
+}
+
+function CheckChips({ m }: { m: PropertyMetrics }) {
+  const { critical, warning, info } = m.checks;
+  if (critical + warning + info === 0) return <span className="badge badge-success">All clear</span>;
+  return (
+    <span style={{ display: "inline-flex", gap: "0.25rem" }}>
+      {critical > 0 && <span className="badge badge-critical" title="Critical">{critical}</span>}
+      {warning > 0 && <span className="badge badge-warning" title="Warnings">{warning}</span>}
+      {info > 0 && <span className="badge badge-info" title="Heads up">{info}</span>}
+    </span>
+  );
+}
+
+function PortfolioTable({ metrics }: { metrics: PropertyMetrics[] }) {
+  return (
+    <div className="card" style={{ padding: 0, overflow: "hidden" }}>
+      <div style={{ padding: "1.25rem 1.5rem 0.875rem" }}>
+        <h2 className="section-title">All properties</h2>
       </div>
-      <div>
-        <p style={{ fontSize: "0.75rem", color: "#64748b", fontWeight: 500 }}>{label}</p>
-        <p style={{ fontSize: "1.25rem", fontWeight: 700 }}>{value}</p>
+      <div className="table-wrapper">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Property</th>
+              <th>Use</th>
+              <th className="num">Value</th>
+              <th className="num">Debt</th>
+              <th className="num">Equity</th>
+              <th className="num">LTV</th>
+              <th className="num">Rent / mo</th>
+              <th className="num">Cash flow / mo</th>
+              <th className="num">Cap rate</th>
+              <th>Checks</th>
+            </tr>
+          </thead>
+          <tbody>
+            {metrics.map((m) => (
+              <tr key={m.property_id}>
+                <td>
+                  <Link href={`/properties/${m.property_id}`} style={{ fontWeight: 600, color: "var(--jll-black)", textDecoration: "none" }}>
+                    {m.property_name}
+                  </Link>
+                  <div className="muted" style={{ fontSize: "0.75rem" }}>
+                    {m.city}, {m.state}{m.ownership_percentage < 100 ? ` · ${m.ownership_percentage}% owned` : ""}
+                  </div>
+                </td>
+                <td style={{ whiteSpace: "nowrap" }}>{USAGE_LABELS[m.usage] ?? m.usage}</td>
+                <td className="num">
+                  {formatCurrency(m.value)}
+                  {m.value_basis === "purchase_price" && <div className="muted" style={{ fontSize: "0.6875rem" }}>purchase price</div>}
+                </td>
+                <td className="num">{formatCurrency(m.debt)}</td>
+                <td className="num" style={{ fontWeight: 600 }}>{formatCurrency(m.equity)}</td>
+                <td className="num">{formatPct(m.ltv)}</td>
+                <td className="num">{m.usage === "investment" ? formatCurrency(m.monthly_income) : "-"}</td>
+                <td className={`num ${m.usage === "investment" && m.monthly_cash_flow < 0 ? "negative" : ""}`}>
+                  {m.usage === "investment" ? formatCurrency(m.monthly_cash_flow) : formatCurrency(-(m.monthly_operating_expenses + m.monthly_debt_service))}
+                </td>
+                <td className="num">{formatPct(m.cap_rate, 1)}</td>
+                <td><CheckChips m={m} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
+      <p className="muted" style={{ fontSize: "0.75rem", padding: "0.875rem 1.5rem 1.25rem" }}>
+        Cash flow is a monthly run rate: in-place rent less property tax, insurance premiums, HOA, recurring expenses and loan payments.
+        For homes and second homes it shows the monthly carrying cost.
+      </p>
     </div>
   );
 }

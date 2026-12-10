@@ -3,15 +3,25 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
-  Building2, MapPin, Calendar, DollarSign, Users, Trash2,
-  ArrowLeft, FileText, Shield, TrendingUp, Plus, X,
+  MapPin, DollarSign, Users, Trash2,
+  ArrowLeft, FileText, Shield, TrendingUp, Plus, X, Pencil, Landmark,
 } from "lucide-react";
-import type { Property, Lease, Expense, InsuranceCertificate } from "@/lib/types";
+import type { Property, Lease, Expense, InsuranceCertificate, Loan, Valuation } from "@/lib/types";
+import type { PortfolioResult } from "@/lib/checks";
+import { estimateLoanBalance, localToday } from "@/lib/checks";
 import LeaseModal from "@/components/LeaseModal";
 import ExpenseModal from "@/components/ExpenseModal";
 import InsuranceModal from "@/components/InsuranceModal";
 import CashFlowChart from "@/components/CashFlowChart";
 import FileUpload from "@/components/FileUpload";
+import FindingsList from "@/components/FindingsList";
+import PropertyEditModal from "@/components/PropertyEditModal";
+import LoanModal from "@/components/LoanModal";
+import ValuationModal from "@/components/ValuationModal";
+import ValueHistoryChart, { type ValuePoint } from "@/components/ValueHistoryChart";
+import {
+  formatCompactCurrency, formatCurrency, formatDate, formatPct, humanize, USAGE_LABELS, VALUATION_SOURCE_LABELS, LOAN_TYPE_LABELS, RATE_TYPE_LABELS,
+} from "@/lib/format";
 
 interface PropertyInvestor {
   id: string;
@@ -31,14 +41,8 @@ interface InvestorOption {
   name: string;
 }
 
-function formatCurrency(n: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n);
-}
-function formatDate(d: string) {
-  return new Date(d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-}
 
-type Tab = "leases" | "expenses" | "insurance" | "investors" | "cashflow";
+type Tab = "value" | "leases" | "expenses" | "insurance" | "investors" | "cashflow";
 
 export default function PropertyDetailPage() {
   const params = useParams();
@@ -49,8 +53,15 @@ export default function PropertyDetailPage() {
   const [leases, setLeases] = useState<Lease[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [insurance, setInsurance] = useState<InsuranceCertificate[]>([]);
+  const [loans, setLoans] = useState<Loan[]>([]);
+  const [valuations, setValuations] = useState<Valuation[]>([]);
+  const [checks, setChecks] = useState<PortfolioResult | null>(null);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showLoanModal, setShowLoanModal] = useState(false);
+  const [editingLoan, setEditingLoan] = useState<Loan | null>(null);
+  const [showValuationModal, setShowValuationModal] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<Tab>("leases");
+  const [activeTab, setActiveTab] = useState<Tab>("value");
   const [showLeaseModal, setShowLeaseModal] = useState(false);
   const [showExpenseModal, setShowExpenseModal] = useState(false);
   const [showInsuranceModal, setShowInsuranceModal] = useState(false);
@@ -80,7 +91,14 @@ export default function PropertyDetailPage() {
     setLeases(data.leases);
     setExpenses(data.expenses);
     setInsurance(data.insurance);
+    setLoans(data.loans ?? []);
+    setValuations(data.valuations ?? []);
     setLoading(false);
+
+    // Re-run this property's checks and metrics after every change.
+    fetch(`/api/checks?property_id=${propertyId}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setChecks);
 
     // Fetch property investors
     fetch(`/api/property-investors?property_id=${propertyId}`)
@@ -152,6 +170,18 @@ export default function PropertyDetailPage() {
     fetchData();
   }
 
+  async function handleDeleteLoan(id: string) {
+    if (!confirm("Delete this loan?")) return;
+    await fetch(`/api/loans/${id}`, { method: "DELETE" });
+    fetchData();
+  }
+
+  async function handleDeleteValuation(id: string) {
+    if (!confirm("Delete this valuation?")) return;
+    await fetch(`/api/valuations/${id}`, { method: "DELETE" });
+    fetchData();
+  }
+
   async function handleTogglePaid(expense: Expense) {
     await fetch(`/api/expenses/${expense.id}`, {
       method: "PUT",
@@ -170,98 +200,222 @@ export default function PropertyDetailPage() {
   }
 
   const activeLeases = leases.filter((l) => l.status === "active");
-  const totalMonthlyRent = activeLeases.reduce((sum, l) => sum + l.monthly_rent, 0);
   const missingInsurance = insurance.filter((i) => i.status === "active" && new Date(i.expiration_date) > new Date()).length === 0;
+  const m = checks?.metrics[0] ?? null;
+  const propertyFindings = checks?.findings ?? [];
+  const isInvestment = (property.usage || "investment") === "investment";
+
+  const valuePoints: ValuePoint[] = [
+    ...(property.purchase_price && property.purchase_date
+      ? [{ as_of: property.purchase_date, value: property.purchase_price, label: "Purchase price" }]
+      : []),
+    ...valuations.map((v) => ({ as_of: v.as_of, value: v.value, label: VALUATION_SOURCE_LABELS[v.source] ?? humanize(v.source) })),
+  ];
 
   const tabs: { key: Tab; label: string; icon: React.ReactNode; count?: number }[] = [
-    { key: "leases", label: "Leases", icon: <FileText size={16} />, count: leases.length },
-    { key: "expenses", label: "Expenses", icon: <DollarSign size={16} />, count: expenses.length },
-    { key: "insurance", label: "Insurance", icon: <Shield size={16} />, count: insurance.length },
-    { key: "investors", label: "Investors", icon: <Users size={16} />, count: propertyInvestors.length },
-    { key: "cashflow", label: "Cash Flow & Metrics", icon: <TrendingUp size={16} /> },
+    { key: "value", label: "Value & Debt", icon: <Landmark size={15} /> },
+    { key: "leases", label: "Leases", icon: <FileText size={15} />, count: leases.length },
+    { key: "expenses", label: "Expenses", icon: <DollarSign size={15} />, count: expenses.length },
+    { key: "insurance", label: "Insurance", icon: <Shield size={15} />, count: insurance.length },
+    { key: "investors", label: "Investors", icon: <Users size={15} />, count: propertyInvestors.length },
+    { key: "cashflow", label: "Cash Flow History", icon: <TrendingUp size={15} /> },
   ];
+
+  const stats: { label: string; value: string; sub?: string; tone?: string }[] = m ? [
+    { label: "Value", value: formatCompactCurrency(m.value), sub: m.value_basis === "purchase_price" ? "Purchase price" : m.value_as_of ? `As of ${formatDate(m.value_as_of)}` : "Not recorded" },
+    { label: "Debt", value: formatCompactCurrency(m.debt), sub: m.ltv !== null ? `${formatPct(m.ltv)} loan-to-value` : undefined },
+    { label: "Equity", value: formatCompactCurrency(m.equity), sub: m.ownership_percentage < 100 ? `Your ${m.ownership_percentage}%: ${formatCompactCurrency(m.my_equity)}` : m.appreciation_pct !== null ? `${m.appreciation_pct >= 0 ? "+" : ""}${formatPct(m.appreciation_pct)} since purchase` : undefined },
+    ...(isInvestment
+      ? [
+          { label: "Monthly rent", value: formatCurrency(m.monthly_income), sub: `${m.occupied_units} of ${m.units} units leased` },
+          { label: "Est. cash flow / mo", value: formatCurrency(m.monthly_cash_flow), tone: m.monthly_cash_flow < 0 ? "negative" : undefined, sub: m.cap_rate !== null ? `${formatPct(m.cap_rate, 1)} cap rate` : undefined },
+        ]
+      : [{ label: "Carrying cost / mo", value: formatCurrency(m.monthly_operating_expenses + m.monthly_debt_service), sub: "Tax, insurance, HOA, loans" }]),
+    { label: "Insurance", value: missingInsurance ? "Missing" : "Active", tone: missingInsurance ? "negative" : "positive" },
+  ] : [];
 
   return (
     <div>
       {/* Header */}
       <div style={{ marginBottom: "1.5rem" }}>
         <button className="btn btn-secondary btn-sm" onClick={() => router.push("/properties")} style={{ marginBottom: "1rem" }}>
-          <ArrowLeft size={14} /> Back to Properties
+          <ArrowLeft size={14} /> Properties
         </button>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+        <div className="page-header" style={{ marginBottom: 0, alignItems: "flex-start" }}>
           <div>
-            <h1 style={{ fontSize: "1.5rem", fontWeight: 700, display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <Building2 size={24} />
-              {property.name}
-            </h1>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.25rem", color: "#64748b", fontSize: "0.875rem", marginTop: "0.25rem" }}>
+            <h1 className="page-title">{property.name}</h1>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.25rem", color: "#6b6b6b", fontSize: "0.875rem", marginTop: "0.25rem" }}>
               <MapPin size={14} />
               {property.address}, {property.city}, {property.state} {property.zip}
             </div>
+            <div style={{ display: "flex", gap: "0.375rem", flexWrap: "wrap", marginTop: "0.625rem" }}>
+              <span className="badge badge-neutral">{USAGE_LABELS[property.usage] ?? "Investment"}</span>
+              <span className="badge badge-neutral">{humanize(property.property_type)}</span>
+              {property.units > 0 && <span className="badge badge-neutral">{property.units} {property.units === 1 ? "unit" : "units"}</span>}
+              {property.entity_name && <span className="badge badge-neutral">{property.entity_name}</span>}
+            </div>
           </div>
-          <button className="btn btn-danger btn-sm" onClick={handleDeleteProperty}>
-            <Trash2 size={14} /> Delete
-          </button>
+          <div style={{ display: "flex", gap: "0.5rem" }}>
+            <button className="btn btn-secondary btn-sm" onClick={() => setShowEditModal(true)}>
+              <Pencil size={14} /> Edit
+            </button>
+            <button className="btn btn-danger btn-sm" onClick={handleDeleteProperty}>
+              <Trash2 size={14} /> Delete
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Property Stats */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "1rem", marginBottom: "1.5rem" }}>
-        <div className="card" style={{ textAlign: "center" }}>
-          <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Type</p>
-          <p style={{ fontWeight: 600, textTransform: "capitalize" }}>{property.property_type}</p>
-        </div>
-        <div className="card" style={{ textAlign: "center" }}>
-          <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Units</p>
-          <p style={{ fontWeight: 600 }}>{property.units}</p>
-        </div>
-        <div className="card" style={{ textAlign: "center" }}>
-          <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Active Leases</p>
-          <p style={{ fontWeight: 600 }}>{activeLeases.length}</p>
-        </div>
-        <div className="card" style={{ textAlign: "center" }}>
-          <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Monthly Income</p>
-          <p style={{ fontWeight: 600, color: "#16a34a" }}>{formatCurrency(totalMonthlyRent)}</p>
-        </div>
-        {property.purchase_price && (
-          <div className="card" style={{ textAlign: "center" }}>
-            <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Purchase Price</p>
-            <p style={{ fontWeight: 600 }}>{formatCurrency(property.purchase_price)}</p>
+      {/* Key figures */}
+      {m && (
+        <div className="card" style={{ marginBottom: "1rem" }}>
+          <div className="kpi-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
+            {stats.map((s) => (
+              <div key={s.label}>
+                <p className="eyebrow">{s.label}</p>
+                <p className={`kpi-value ${s.tone ?? ""}`} style={{ fontSize: "1.25rem" }}>{s.value}</p>
+                {s.sub && <p className="kpi-sub">{s.sub}</p>}
+              </div>
+            ))}
           </div>
-        )}
-        <div className="card" style={{ textAlign: "center" }}>
-          <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Insurance</p>
-          <p style={{ fontWeight: 600, color: missingInsurance ? "#ef4444" : "#16a34a" }}>
-            {missingInsurance ? "Missing" : "Active"}
-          </p>
         </div>
-      </div>
+      )}
+
+      {/* This property's checks */}
+      {checks && (
+        <div className="card" style={{ marginBottom: "1.5rem" }}>
+          <h2 className="section-title" style={{ marginBottom: "0.875rem" }}>Checks for this property</h2>
+          <FindingsList findings={propertyFindings} showProperty={false} emptyText="Everything checks out for this property." />
+        </div>
+      )}
 
       {/* Tabs */}
-      <div style={{ display: "flex", gap: "0.25rem", borderBottom: "1px solid #e2e8f0", marginBottom: "1.5rem" }}>
+      <div className="tabs">
         {tabs.map((tab) => (
-          <button
-            key={tab.key}
-            onClick={() => setActiveTab(tab.key)}
-            style={{
-              display: "flex", alignItems: "center", gap: "0.375rem",
-              padding: "0.625rem 1rem", border: "none", background: "none", cursor: "pointer",
-              fontSize: "0.875rem", fontWeight: activeTab === tab.key ? 600 : 400,
-              color: activeTab === tab.key ? "#2563eb" : "#64748b",
-              borderBottom: activeTab === tab.key ? "2px solid #2563eb" : "2px solid transparent",
-              marginBottom: "-1px",
-            }}
-          >
+          <button key={tab.key} onClick={() => setActiveTab(tab.key)} className={`tab ${activeTab === tab.key ? "active" : ""}`}>
             {tab.icon}
             {tab.label}
-            {tab.count !== undefined && (
-              <span style={{ background: activeTab === tab.key ? "#dbeafe" : "#f1f5f9", color: activeTab === tab.key ? "#2563eb" : "#64748b", padding: "0.0625rem 0.375rem", borderRadius: "999px", fontSize: "0.75rem" }}>
-                {tab.count}
-              </span>
-            )}
+            {tab.count !== undefined && <span className="tab-count">{tab.count}</span>}
           </button>
         ))}
       </div>
+
+      {activeTab === "value" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+          <div className="card">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem", marginBottom: "1rem", flexWrap: "wrap" }}>
+              <div>
+                <h2 className="section-title">Market value</h2>
+                <p className="muted" style={{ fontSize: "0.75rem", marginTop: 2 }}>Purchase price and every recorded valuation</p>
+              </div>
+              <button className="btn btn-primary btn-sm" onClick={() => setShowValuationModal(true)}>
+                <Plus size={14} /> Record value
+              </button>
+            </div>
+            <ValueHistoryChart points={valuePoints} />
+            {valuations.length === 0 ? (
+              <p className="muted" style={{ fontSize: "0.875rem" }}>
+                No valuations yet. Record an appraisal, broker opinion or online estimate to track appreciation and equity.
+              </p>
+            ) : (
+              <div className="table-wrapper" style={{ marginTop: "0.75rem" }}>
+                <table className="table">
+                  <thead>
+                    <tr><th>As of</th><th className="num">Value</th><th>Source</th><th>Notes</th><th></th></tr>
+                  </thead>
+                  <tbody>
+                    {valuations.map((v) => (
+                      <tr key={v.id}>
+                        <td>{formatDate(v.as_of)}</td>
+                        <td className="num" style={{ fontWeight: 600 }}>{formatCurrency(v.value)}</td>
+                        <td>{VALUATION_SOURCE_LABELS[v.source] ?? humanize(v.source)}</td>
+                        <td className="muted">{v.notes || "-"}</td>
+                        <td style={{ textAlign: "right" }}>
+                          <button className="btn btn-danger btn-sm" aria-label="Delete valuation" onClick={() => handleDeleteValuation(v.id)}><Trash2 size={12} /></button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <div className="card">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem", marginBottom: "1rem", flexWrap: "wrap" }}>
+              <div>
+                <h2 className="section-title">Loans</h2>
+                <p className="muted" style={{ fontSize: "0.75rem", marginTop: 2 }}>Balances are amortized forward from the last statement entered</p>
+              </div>
+              <button className="btn btn-primary btn-sm" onClick={() => { setEditingLoan(null); setShowLoanModal(true); }}>
+                <Plus size={14} /> Add loan
+              </button>
+            </div>
+            {loans.length === 0 ? (
+              <p className="muted" style={{ fontSize: "0.875rem" }}>No loans on file. Owned free and clear, or add a mortgage to track debt and maturities.</p>
+            ) : (
+              <div className="table-wrapper">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Lender</th><th className="num">Est. balance today</th><th className="num">Rate</th>
+                      <th className="num">Payment / mo</th><th>Matures</th><th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {loans.map((loan) => (
+                      <tr key={loan.id}>
+                        <td>
+                          <div style={{ fontWeight: 600 }}>{loan.lender}</div>
+                          <div className="muted" style={{ fontSize: "0.75rem" }}>
+                            {LOAN_TYPE_LABELS[loan.loan_type] ?? humanize(loan.loan_type)} · {RATE_TYPE_LABELS[loan.rate_type] ?? loan.rate_type}
+                            {loan.rate_type === "adjustable" && loan.rate_adjust_date ? `, resets ${formatDate(loan.rate_adjust_date)}` : ""}
+                          </div>
+                        </td>
+                        <td className="num">
+                          {formatCurrency(estimateLoanBalance(loan, localToday()))}
+                          <div className="muted" style={{ fontSize: "0.6875rem" }}>{formatCurrency(loan.current_balance)} on {formatDate(loan.balance_as_of)}</div>
+                        </td>
+                        <td className="num">{loan.interest_rate !== null ? `${loan.interest_rate}%` : "-"}</td>
+                        <td className="num">{loan.monthly_payment ? formatCurrency(loan.monthly_payment) : "-"}</td>
+                        <td style={{ whiteSpace: "nowrap" }}>{loan.maturity_date ? formatDate(loan.maturity_date) : "-"}</td>
+                        <td>
+                          <div style={{ display: "flex", gap: "0.25rem", justifyContent: "flex-end" }}>
+                            <button className="btn btn-secondary btn-sm" onClick={() => { setEditingLoan(loan); setShowLoanModal(true); }}>Edit</button>
+                            <button className="btn btn-danger btn-sm" aria-label="Delete loan" onClick={() => handleDeleteLoan(loan.id)}><Trash2 size={12} /></button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <div className="card">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem", marginBottom: "1rem" }}>
+              <h2 className="section-title">Carrying costs and ownership</h2>
+              <button className="btn btn-secondary btn-sm" onClick={() => setShowEditModal(true)}><Pencil size={14} /> Edit</button>
+            </div>
+            <div className="kpi-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
+              {[
+                { label: "Annual property tax", value: property.annual_property_tax ? formatCurrency(property.annual_property_tax) : "Not set" },
+                { label: "Next tax due", value: property.next_tax_due_date ? formatDate(property.next_tax_due_date) : "Not set" },
+                { label: "HOA / month", value: property.hoa_monthly ? formatCurrency(property.hoa_monthly) : "None" },
+                { label: "Your ownership", value: `${property.ownership_percentage ?? 100}%` },
+                { label: "Purchased", value: property.purchase_date ? formatDate(property.purchase_date) : "Not set" },
+                { label: "Purchase price", value: property.purchase_price ? formatCurrency(property.purchase_price) : "Not set" },
+              ].map((r) => (
+                <div key={r.label}>
+                  <p className="eyebrow">{r.label}</p>
+                  <p style={{ fontSize: "0.9375rem", fontWeight: 600, marginTop: "0.25rem" }}>{r.value}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Tab Content */}
       {activeTab === "leases" && (
@@ -425,7 +579,7 @@ export default function PropertyDetailPage() {
             </div>
           )}
           {missingInsurance && (
-            <div style={{ background: "#fef2f2", border: "1px solid #fee2e2", borderRadius: "0.5rem", padding: "0.75rem 1rem", marginBottom: "1rem", display: "flex", alignItems: "center", gap: "0.5rem", color: "#991b1b", fontSize: "0.875rem" }}>
+            <div style={{ background: "#fdecee", borderRadius: "0.5rem", padding: "0.75rem 1rem", marginBottom: "1rem", display: "flex", alignItems: "center", gap: "0.5rem", color: "#991b1b", fontSize: "0.875rem" }}>
               <Shield size={16} />
               No active insurance certificates on file for this property.
             </div>
@@ -565,6 +719,28 @@ export default function PropertyDetailPage() {
           certificate={editingInsurance}
           onClose={() => { setShowInsuranceModal(false); setEditingInsurance(null); }}
           onSave={() => { setShowInsuranceModal(false); setEditingInsurance(null); fetchData(); }}
+        />
+      )}
+      {showEditModal && (
+        <PropertyEditModal
+          property={property}
+          onClose={() => setShowEditModal(false)}
+          onSave={() => { setShowEditModal(false); fetchData(); }}
+        />
+      )}
+      {showLoanModal && (
+        <LoanModal
+          propertyId={propertyId}
+          loan={editingLoan}
+          onClose={() => { setShowLoanModal(false); setEditingLoan(null); }}
+          onSave={() => { setShowLoanModal(false); setEditingLoan(null); fetchData(); }}
+        />
+      )}
+      {showValuationModal && (
+        <ValuationModal
+          propertyId={propertyId}
+          onClose={() => setShowValuationModal(false)}
+          onSave={() => { setShowValuationModal(false); fetchData(); }}
         />
       )}
       {showInvestorModal && (

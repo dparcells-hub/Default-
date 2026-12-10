@@ -135,7 +135,7 @@ export default function DocumentsPage() {
 
   const typeIcon = (type: string) => {
     switch (type) {
-      case "lease": return <FileText size={16} style={{ color: "#2563eb" }} />;
+      case "lease": return <FileText size={16} style={{ color: "#e30613" }} />;
       case "invoice": case "expense": return <FileText size={16} style={{ color: "#f59e0b" }} />;
       case "insurance": return <FileText size={16} style={{ color: "#16a34a" }} />;
       case "operating_agreement": return <FileText size={16} style={{ color: "#7c3aed" }} />;
@@ -197,8 +197,8 @@ export default function DocumentsPage() {
             />
             {uploading ? (
               <>
-                <Brain size={32} style={{ color: "#2563eb", margin: "0 auto" }} />
-                <p style={{ marginTop: "0.5rem", fontWeight: 500, color: "#2563eb" }}>AI is analyzing your documents...</p>
+                <Brain size={32} style={{ color: "#e30613", margin: "0 auto" }} />
+                <p style={{ marginTop: "0.5rem", fontWeight: 500, color: "#e30613" }}>AI is analyzing your documents...</p>
                 <p style={{ fontSize: "0.8125rem", color: "#64748b" }}>Auto-detecting type, extracting data, and categorizing</p>
               </>
             ) : (

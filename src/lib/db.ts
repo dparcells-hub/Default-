@@ -200,6 +200,40 @@ function initializeSchema(db: Database.Database) {
       FOREIGN KEY (investor_id) REFERENCES investors(id) ON DELETE SET NULL,
       FOREIGN KEY (vendor_id) REFERENCES vendors(id) ON DELETE SET NULL
     );
+
+    CREATE TABLE IF NOT EXISTS loans (
+      id TEXT PRIMARY KEY,
+      property_id TEXT NOT NULL,
+      lender TEXT NOT NULL,
+      loan_type TEXT NOT NULL DEFAULT 'mortgage',
+      original_amount REAL,
+      current_balance REAL NOT NULL DEFAULT 0,
+      balance_as_of TEXT NOT NULL,
+      interest_rate REAL,
+      rate_type TEXT NOT NULL DEFAULT 'fixed',
+      rate_adjust_date TEXT,
+      monthly_payment REAL,
+      origination_date TEXT,
+      maturity_date TEXT,
+      notes TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (property_id) REFERENCES properties(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS valuations (
+      id TEXT PRIMARY KEY,
+      property_id TEXT NOT NULL,
+      value REAL NOT NULL,
+      as_of TEXT NOT NULL,
+      source TEXT NOT NULL DEFAULT 'estimate',
+      notes TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (property_id) REFERENCES properties(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_loans_property ON loans(property_id);
+    CREATE INDEX IF NOT EXISTS idx_valuations_property ON valuations(property_id, as_of);
   `);
 
   runSafeMigrations(db);
@@ -218,6 +252,13 @@ function runSafeMigrations(db: Database.Database) {
     "ALTER TABLE documents ADD COLUMN operating_agreement_id TEXT REFERENCES operating_agreements(id)",
     "ALTER TABLE investor_properties ADD COLUMN investment_date TEXT",
     "ALTER TABLE investor_properties ADD COLUMN distribution_preference TEXT DEFAULT 'check'",
+    // Portfolio tracking fields
+    "ALTER TABLE properties ADD COLUMN usage TEXT NOT NULL DEFAULT 'investment'",
+    "ALTER TABLE properties ADD COLUMN ownership_percentage REAL NOT NULL DEFAULT 100",
+    "ALTER TABLE properties ADD COLUMN entity_name TEXT",
+    "ALTER TABLE properties ADD COLUMN annual_property_tax REAL",
+    "ALTER TABLE properties ADD COLUMN next_tax_due_date TEXT",
+    "ALTER TABLE properties ADD COLUMN hoa_monthly REAL",
   ];
   for (const sql of migrations) {
     try { db.exec(sql); } catch { /* column already exists */ }

@@ -424,7 +424,7 @@ export default function InvestorsPage() {
                     style={{
                       display: "flex", alignItems: "center", gap: "0.75rem",
                       padding: "0.75rem", border: "1px solid", borderRadius: "0.5rem", cursor: "pointer",
-                      borderColor: primaryForMerge === id ? "#2563eb" : "#e2e8f0",
+                      borderColor: primaryForMerge === id ? "#e30613" : "#e2e8f0",
                       background: primaryForMerge === id ? "#eff6ff" : "white",
                     }}
                   >

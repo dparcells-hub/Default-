@@ -12,8 +12,52 @@ export interface Property {
   square_footage: number | null;
   year_built: number | null;
   notes: string | null;
+  usage: PropertyUsage;
+  ownership_percentage: number;
+  entity_name: string | null;
+  annual_property_tax: number | null;
+  next_tax_due_date: string | null;
+  hoa_monthly: number | null;
   created_at: string;
   updated_at: string;
+}
+
+export type PropertyUsage = "investment" | "primary_residence" | "second_home" | "land_hold";
+
+export const PROPERTY_USAGE_LABELS: Record<PropertyUsage, string> = {
+  investment: "Investment / rental",
+  primary_residence: "Primary residence",
+  second_home: "Second home",
+  land_hold: "Land hold",
+};
+
+export interface Loan {
+  id: string;
+  property_id: string;
+  lender: string;
+  loan_type: string;
+  original_amount: number | null;
+  current_balance: number;
+  balance_as_of: string;
+  interest_rate: number | null;
+  rate_type: "fixed" | "adjustable" | "interest_only";
+  rate_adjust_date: string | null;
+  monthly_payment: number | null;
+  origination_date: string | null;
+  maturity_date: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Valuation {
+  id: string;
+  property_id: string;
+  value: number;
+  as_of: string;
+  source: string;
+  notes: string | null;
+  created_at: string;
 }
 
 export interface Lease {

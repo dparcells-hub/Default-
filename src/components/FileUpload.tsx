@@ -89,7 +89,7 @@ export default function FileUpload({ propertyId, endpoint, onSuccess, label }: P
         />
         {uploading ? (
           <>
-            <FileText size={32} style={{ color: "#2563eb", margin: "0 auto" }} />
+            <FileText size={32} style={{ color: "#e30613", margin: "0 auto" }} />
             <p style={{ marginTop: "0.5rem", fontWeight: 500 }}>Parsing PDF...</p>
             <p style={{ fontSize: "0.8125rem", color: "#64748b" }}>Extracting information from your document</p>
           </>

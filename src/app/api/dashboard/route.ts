@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 
+// Figures depend on today's date and live data: never cache at build time.
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const db = getDb();
 

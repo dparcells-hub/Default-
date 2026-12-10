@@ -204,32 +204,32 @@ function PortfolioOverview({ data }: { data: Record<string, unknown> }) {
   return (
     <div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "1rem", marginBottom: "1.5rem" }}>
-        <div className="card" style={{ textAlign: "center", borderTop: "3px solid #2563eb" }}>
+        <div className="card" style={{ textAlign: "center" }}>
           <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Properties</p>
           <p style={{ fontSize: "1.5rem", fontWeight: 700 }}>{portfolio.property_count}</p>
         </div>
-        <div className="card" style={{ textAlign: "center", borderTop: "3px solid #7c3aed" }}>
+        <div className="card" style={{ textAlign: "center" }}>
           <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Total Units</p>
           <p style={{ fontSize: "1.5rem", fontWeight: 700 }}>{portfolio.total_units}</p>
         </div>
-        <div className="card" style={{ textAlign: "center", borderTop: "3px solid #16a34a" }}>
+        <div className="card" style={{ textAlign: "center" }}>
           <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Monthly Income</p>
           <p style={{ fontSize: "1.5rem", fontWeight: 700, color: "#16a34a" }}>{formatCurrency(financials.monthly_income)}</p>
         </div>
-        <div className="card" style={{ textAlign: "center", borderTop: "3px solid #dc2626" }}>
+        <div className="card" style={{ textAlign: "center" }}>
           <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Annual Expenses</p>
           <p style={{ fontSize: "1.5rem", fontWeight: 700, color: "#dc2626" }}>{formatCurrency(financials.annual_expenses)}</p>
         </div>
-        <div className="card" style={{ textAlign: "center", borderTop: "3px solid #0891b2" }}>
+        <div className="card" style={{ textAlign: "center" }}>
           <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Occupancy</p>
           <p style={{ fontSize: "1.5rem", fontWeight: 700 }}>{portfolio.occupancy_rate.toFixed(0)}%</p>
         </div>
-        <div className="card" style={{ textAlign: "center", borderTop: `3px solid ${financials.noi >= 0 ? "#16a34a" : "#dc2626"}` }}>
+        <div className="card" style={{ textAlign: "center" }}>
           <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Annual NOI</p>
           <p style={{ fontSize: "1.5rem", fontWeight: 700, color: financials.noi >= 0 ? "#16a34a" : "#dc2626" }}>{formatCurrency(financials.noi)}</p>
         </div>
         {financials.cap_rate > 0 && (
-          <div className="card" style={{ textAlign: "center", borderTop: "3px solid #f59e0b" }}>
+          <div className="card" style={{ textAlign: "center" }}>
             <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Cap Rate</p>
             <p style={{ fontSize: "1.5rem", fontWeight: 700 }}>{financials.cap_rate.toFixed(2)}%</p>
           </div>
@@ -293,15 +293,15 @@ function ProfitLossReport({ data }: { data: Record<string, unknown> }) {
   return (
     <div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "1rem", marginBottom: "1.5rem" }}>
-        <div className="card" style={{ textAlign: "center", borderTop: "3px solid #16a34a" }}>
+        <div className="card" style={{ textAlign: "center" }}>
           <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Total Income</p>
           <p style={{ fontSize: "1.5rem", fontWeight: 700, color: "#16a34a" }}>{formatCurrency(d.total_income || 0)}</p>
         </div>
-        <div className="card" style={{ textAlign: "center", borderTop: "3px solid #dc2626" }}>
+        <div className="card" style={{ textAlign: "center" }}>
           <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Total Expenses</p>
           <p style={{ fontSize: "1.5rem", fontWeight: 700, color: "#dc2626" }}>{formatCurrency(d.total_expenses || 0)}</p>
         </div>
-        <div className="card" style={{ textAlign: "center", borderTop: `3px solid ${(d.net_income || 0) >= 0 ? "#16a34a" : "#dc2626"}` }}>
+        <div className="card" style={{ textAlign: "center" }}>
           <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Net Income</p>
           <p style={{ fontSize: "1.5rem", fontWeight: 700, color: (d.net_income || 0) >= 0 ? "#16a34a" : "#dc2626" }}>{formatCurrency(d.net_income || 0)}</p>
         </div>
@@ -412,15 +412,15 @@ function ExpenseSummaryReport({ data }: { data: Record<string, unknown> }) {
   return (
     <div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "1rem", marginBottom: "1.5rem" }}>
-        <div className="card" style={{ textAlign: "center", borderTop: "3px solid #dc2626" }}>
+        <div className="card" style={{ textAlign: "center" }}>
           <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Total Expenses</p>
           <p style={{ fontSize: "1.5rem", fontWeight: 700, color: "#dc2626" }}>{formatCurrency(summary.total_expenses)}</p>
         </div>
-        <div className="card" style={{ textAlign: "center", borderTop: "3px solid #2563eb" }}>
+        <div className="card" style={{ textAlign: "center" }}>
           <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Categories</p>
           <p style={{ fontSize: "1.5rem", fontWeight: 700 }}>{summary.category_count}</p>
         </div>
-        <div className="card" style={{ textAlign: "center", borderTop: "3px solid #f59e0b" }}>
+        <div className="card" style={{ textAlign: "center" }}>
           <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Avg per Category</p>
           <p style={{ fontSize: "1.5rem", fontWeight: 700, color: "#f59e0b" }}>{formatCurrency(summary.average_per_category)}</p>
         </div>
@@ -493,15 +493,15 @@ function InvestorSummaryReport({ data }: { data: Record<string, unknown> }) {
   return (
     <div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "1rem", marginBottom: "1.5rem" }}>
-        <div className="card" style={{ textAlign: "center", borderTop: "3px solid #7c3aed" }}>
+        <div className="card" style={{ textAlign: "center" }}>
           <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Total Investors</p>
           <p style={{ fontSize: "1.5rem", fontWeight: 700 }}>{summary.total_investors}</p>
         </div>
-        <div className="card" style={{ textAlign: "center", borderTop: "3px solid #16a34a" }}>
+        <div className="card" style={{ textAlign: "center" }}>
           <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Total Investment</p>
           <p style={{ fontSize: "1.5rem", fontWeight: 700, color: "#16a34a" }}>{formatCurrency(summary.total_investment)}</p>
         </div>
-        <div className="card" style={{ textAlign: "center", borderTop: `3px solid ${summary.total_estimated_returns >= 0 ? "#16a34a" : "#dc2626"}` }}>
+        <div className="card" style={{ textAlign: "center" }}>
           <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Est. Annual Returns</p>
           <p style={{ fontSize: "1.5rem", fontWeight: 700, color: summary.total_estimated_returns >= 0 ? "#16a34a" : "#dc2626" }}>{formatCurrency(summary.total_estimated_returns)}</p>
         </div>

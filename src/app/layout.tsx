@@ -1,10 +1,16 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import Sidebar from "@/components/Sidebar";
 
 export const metadata: Metadata = {
-  title: "PropManager - Property Management",
-  description: "Track properties, leases, expenses, and investment metrics",
+  title: "Real Estate Portfolio",
+  description: "Track every property in one place: value, debt, equity, leases, insurance, taxes and the checks that need attention",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#111111",
 };
 
 export default function RootLayout({
@@ -15,11 +21,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <div style={{ display: "flex", minHeight: "100vh" }}>
+        <div className="app-shell">
           <Sidebar />
-          <main style={{ flex: 1, padding: "1.5rem", marginLeft: "240px", maxWidth: "calc(100vw - 240px)" }}>
-            {children}
-          </main>
+          <main className="app-main">{children}</main>
         </div>
       </body>
     </html>

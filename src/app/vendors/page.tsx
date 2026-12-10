@@ -189,7 +189,7 @@ export default function VendorsPage() {
                 )}
               </div>
 
-              <div style={{ display: "flex", gap: "0.25rem", marginTop: "0.75rem", paddingTop: "0.75rem", borderTop: "1px solid #e2e8f0" }}>
+              <div style={{ display: "flex", gap: "0.25rem", marginTop: "0.75rem", paddingTop: "0.75rem" }}>
                 <button className="btn btn-secondary btn-sm" onClick={() => openEdit(vendor)}>
                   <Edit2 size={12} /> Edit
                 </button>

@@ -1,36 +1,65 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Real Estate Portfolio
 
-## Getting Started
+One place to track every property you own (rentals, commercial buildings, your home, a second home, land) and to check it automatically for anything that needs attention.
 
-First, run the development server:
+![Portfolio dashboard](docs/screenshots/portfolio-dashboard.png)
+
+## What it does
+
+### Portfolio dashboard
+- Total equity, portfolio value, debt, loan-to-value, monthly rent and rental cash flow, plus the monthly carrying cost of homes you live in.
+- Equity and debt for each property, side by side.
+- A table of every property: value, debt, equity, LTV, rent, cash flow, cap rate and check status.
+
+### Automatic checks
+These run every time the app is opened. Each property is checked for:
+
+| Area | What gets flagged |
+|---|---|
+| Insurance | No active policy (critical); renewals within 30/60 days; property coverage below 80% of value |
+| Leases | Ended but still marked active (critical); expiring within 30/90 days; upcoming annual rent escalations |
+| Occupancy | Vacant units at investment properties |
+| Bills | Overdue unpaid bills (critical); bills due within 7 days |
+| Financing | Loans maturing within 6 months (critical) or 12 months; past-maturity loans; adjustable-rate resets within 90 days; LTV over 80%; debt over value (critical); loan balances not confirmed in a year |
+| Property tax | Due within 14/45 days, or the due date has passed |
+| Valuation | No current value, or the last value is over a year old |
+| Cash flow | Negative estimated monthly cash flow at investment properties |
+| Missing data | Missing purchase details or tax information |
+
+Every threshold lives in `THRESHOLDS` in `src/lib/checks.ts`.
+
+### For each property
+- **Value & Debt:** valuation history with a chart (appraisals, broker opinions, online estimates), loans with balances amortized forward to today, and carrying costs (property tax, next due date, HOA, ownership share and owning entity).
+- **Leases, expenses, insurance, investors and cash-flow history,** carried over from the earlier version, including PDF upload and extraction.
+- Vendors, investors, documents, operating agreements and reports pages are unchanged in function.
+
+## Running it
+
+Requires Node.js 18.17 or newer.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci
+npm run dev        # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+For a production build: `npm run build && npm start`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+On an empty portfolio the dashboard offers **Load sample portfolio**: five made-up properties labeled "Sample:" that show every kind of check. **Remove sample data** on the dashboard deletes them and leaves your own records alone.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The layout adapts to phones: the sidebar becomes a menu button, and a red dot on it means critical checks are open.
 
-## Learn More
+## Your data
 
-To learn more about Next.js, take a look at the following resources:
+Everything is stored locally in a SQLite file at `data/property-mgmt.db`; nothing is sent anywhere. Back up that file to back up your portfolio. New tables and columns are added automatically to an existing database on startup.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Branding
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The app uses JLL brand colors (red `#E30613`, black and neutral grays). To show the official JLL logo, save the file as `public/brand/jll-logo.svg` (or `.png`). It appears automatically in the sidebar and phone header. Until then a plain "JLL" text label stands in.
 
-## Deploy on Vercel
+## Tests
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+npm test
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Unit tests cover the checks engine: every rule, the severity windows, loan amortization, cash-flow math and sort order.

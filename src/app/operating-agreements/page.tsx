@@ -230,7 +230,7 @@ export default function OperatingAgreementsPage() {
                 </div>
 
                 {isExpanded && (
-                  <div style={{ marginTop: "1rem", paddingTop: "1rem", borderTop: "1px solid #e2e8f0" }}>
+                  <div style={{ marginTop: "1rem", paddingTop: "1rem" }}>
                     {members.length > 0 && (
                       <div style={{ marginBottom: "1rem" }}>
                         <h4 style={{ fontSize: "0.875rem", fontWeight: 600, marginBottom: "0.5rem", display: "flex", alignItems: "center", gap: "0.375rem" }}>

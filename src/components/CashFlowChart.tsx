@@ -135,15 +135,15 @@ export default function CashFlowChart({ propertyId, purchasePrice }: Props) {
 
       {/* Income vs Expenses Summary */}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "1rem", marginBottom: "1.5rem" }}>
-        <div className="card" style={{ textAlign: "center", borderTop: "3px solid #16a34a" }}>
+        <div className="card" style={{ textAlign: "center" }}>
           <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Total Income</p>
           <p style={{ fontSize: "1.25rem", fontWeight: 700, color: "#16a34a" }}>{formatCurrency(metrics.total_income)}</p>
         </div>
-        <div className="card" style={{ textAlign: "center", borderTop: "3px solid #dc2626" }}>
+        <div className="card" style={{ textAlign: "center" }}>
           <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Total Expenses</p>
           <p style={{ fontSize: "1.25rem", fontWeight: 700, color: "#dc2626" }}>{formatCurrency(metrics.total_expenses)}</p>
         </div>
-        <div className="card" style={{ textAlign: "center", borderTop: `3px solid ${metrics.noi >= 0 ? "#16a34a" : "#dc2626"}` }}>
+        <div className="card" style={{ textAlign: "center" }}>
           <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Net Operating Income</p>
           <p style={{ fontSize: "1.25rem", fontWeight: 700, color: metrics.noi >= 0 ? "#16a34a" : "#dc2626" }}>{formatCurrency(metrics.noi)}</p>
         </div>
